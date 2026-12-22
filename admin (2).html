@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>এডমিন প্যানেল | স্টোর কন্ট্রোল</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
+    <style>
+        :root {
+            --forest: #16382e; --forest-light: #235345; --gold: #c8822e;
+            --ivory: #f4f6f4; --surface: #ffffff; --border: #dce2dc;
+            --text: #1e2923; --muted: #606f66; --danger: #c62828;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Hind Siliguri', sans-serif; }
+        body { background: var(--ivory); color: var(--text); min-height: 100vh; }
+
+        .login-wrap { min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .login-card { background: var(--surface); padding: 30px; border-radius: 18px; width: 100%; max-width: 400px; box-shadow: 0 15px 35px rgba(22,56,46,0.1); border: 1px solid var(--border); }
+        .login-card h2 { color: var(--forest); margin-bottom: 6px; text-align: center; }
+        .login-card p { color: var(--muted); font-size: 0.9rem; text-align: center; margin-bottom: 18px; }
+        .demo-hint { background: #fff8e1; border: 1px dashed #ffb300; color: #795548; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; margin-bottom: 16px; text-align: center; display: none; }
+
+        .demo-banner { background: #fff3cd; color: #856404; text-align: center; padding: 8px 14px; font-size: 0.85rem; border-bottom: 1px solid #ffeeba; display: none; }
+        .admin-nav { background: var(--forest); color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; position: sticky; top: 0; z-index: 50; }
+        .admin-nav h1 { font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+        .nav-btns { display: flex; gap: 8px; align-items: center; }
+        .btn-sm { padding: 7px 14px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 0.86rem; text-decoration: none; }
+        .btn-light { background: rgba(255,255,255,0.15); color: #fff; }
+        .btn-gold { background: var(--gold); color: #fff; }
+        .btn-forest { background: var(--forest); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; }
+
+        .container { max-width: 1180px; margin: 20px auto; padding: 0 14px; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+        .tab-btn { padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 600; color: var(--text); font-size: 0.9rem; }
+        .tab-btn.active { background: var(--forest); color: #fff; border-color: var(--forest); }
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+        .card h3 { color: var(--forest); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 1.1rem; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+        .field { margin-bottom: 10px; }
+        .field label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--forest); }
+        .field input, .field textarea, .field select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.92rem; outline: none; background: #fff; }
+
+        .variant-item { display: grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+        .img-preview { width: 85px; height: 85px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); margin-top: 6px; display: none; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        th { background: var(--ivory); color: var(--forest); font-weight: 700; }
+        .table-wrap { overflow-x: auto; }
+        .thumb { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: var(--ivory); }
+
+        .status-badge { padding: 3px 9px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; display: inline-block; }
+        .st-Pending { background: #fff3e0; color: #e65100; }
+        .st-Confirmed { background: #e3f2fd; color: #1565c0; }
+        .st-Delivered { background: #e8f5e9; color: #2e7d32; }
+        .st-Cancelled { background: #ffebee; color: #c62828; }
+
+        .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--forest); color: #fff; padding: 10px 22px; border-radius: 30px; display: none; z-index: 999; font-size: 0.9rem; }
+        @media (max-width: 600px) { .variant-item { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+    <div id="loginSection" class="login-wrap">
+        <div class="login-card">
+            <h2>🔐 এডমিন লগইন</h2>
+            <p>আপনার দোকানের পণ্য, অর্ডার ও প্রোমো কোড নিয়ন্ত্রণ করতে লগইন করুন</p>
+            <div id="demoHintBox" class="demo-hint">
+                <strong>টেস্ট/ডেমো লগইন তথ্য:</strong><br>
+                ইমেইল: <b>admin@shop.com</b> | পাসওয়ার্ড: <b>123456</b>
+            </div>
+            <form onsubmit="handleLogin(event)">
+                <div class="field"><label>এডমিন ইমেইল</label><input type="email" id="loginEmail" required placeholder="admin@shop.com"></div>
+                <div class="field"><label>পাসওয়ার্ড</label><input type="password" id="loginPassword" required placeholder="••••••"></div>
+                <button type="submit" class="btn-sm btn-forest" style="width:100%; padding:11px; font-size:1rem;">লগইন করুন</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="dashboardSection" style="display:none;">
+        <div id="demoBanner" class="demo-banner">
+            ⚠️ <strong>ডেমো মোড চালু আছে:</strong> Firebase কনফিগারেশন না করা পর্যন্ত পরিবর্তনগুলো শুধু এই ব্রাউজারে সেভ থাকবে।
+        </div>
+        <nav class="admin-nav">
+            <h1>⚙️ স্টোর এডমিন প্যানেল</h1>
+            <div class="nav-btns">
+                <a href="https://fiverr79.github.io/shop/" target="_blank" class="btn-sm btn-light">🌐 দোকান দেখুন</a>
+                <button onclick="handleLogout()" class="btn-sm btn-danger">লগআউট</button>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('products', this)">🛍️ পণ্য ব্যবস্থাপনা</button>
+                <button class="tab-btn" onclick="switchTab('orders', this)">📦 অর্ডারসমূহ</button>
+                <button class="tab-btn" onclick="switchTab('settings', this)">⚙️ স্টোর ও টেলিগ্রাম সেটিংস</button>
+            </div>
+
+            <div id="tab-products" class="panel active">
+                <div class="card">
+                    <h3>
+                        <span id="formHeading">নতুন প্রোডাক্ট যোগ করুন</span>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="btn-sm btn-gold" onclick="seedDefaultProducts()">✨ নমুনা পণ্য লোড করুন</button>
+                            <button type="button" class="btn-sm btn-light" style="color:var(--text); border:1px solid var(--border);" onclick="resetProductForm()">ফর্ম রিসেট</button>
+                        </div>
+                    </h3>
+                    <form id="productForm" onsubmit="saveProduct(event)">
+                        <input type="hidden" id="editProductId">
+                        <div class="form-grid">
+                            <div class="field"><label>পণ্যের নাম *</label><input type="text" id="pName" required placeholder="যেমন: মেয়েদের ন্যাচারাল ফেসওয়াশ"></div>
+                            <div class="field">
+                                <label>ক্যাটাগরি *</label>
+                                <input type="text" id="pCategory" list="catSuggestions" required placeholder="যেমন: ফেসওয়াশ">
+                                <datalist id="catSuggestions">
+                                    <option value="ফেসওয়াশ">
+                                    <option value="শ্যাম্পু">
+                                    <option value="সাবান">
+                                    <option value="ওষুধ ও ভেষজ">
+                                </datalist>
+                            </div>
+                            <div class="field"><label>ব্যাজ (ঐচ্ছিক)</label><input type="text" id="pBadge" placeholder="যেমন: বেস্ট সেলার"></div>
+                            <div class="field"><label>ডিসকাউন্ট ট্যাগ (ঐচ্ছিক)</label><input type="text" id="pDiscount" placeholder="যেমন: ১৫% ছাড়"></div>
+                            <div class="field"><label>রেটিং</label><input type="text" id="pRating" value="4.9"></div>
+                            <div class="field"><label>বৈশিষ্ট্য / ধরন</label><input type="text" id="pOrigin" placeholder="যেমন: ডর্ম-টেস্টেড"></div>
+                        </div>
+
+                        <div class="form-grid" style="margin-top:6px;">
+                            <div class="field">
+                                <label>সরাসরি ছবি আপলোড করুন (ফোন/পিসি থেকে)</label>
+                                <input type="file" id="pImageFile" accept="image/*" onchange="handleImageUpload(event)">
+                                <img id="pImagePreview" class="img-preview" alt="">
+                            </div>
+                            <div class="field">
+                                <label>অথবা ছবির লিংক দিন (URL)</label>
+                                <input type="text" id="pImageUrl" placeholder="https://..." oninput="previewUrlImage()">
+                            </div>
+                        </div>
+
+                        <div class="field"><label>পণ্যের উপকারিতা ও বিবরণ</label><textarea id="pBenefits" rows="2" placeholder="পণ্যটি সম্পর্কে বিস্তারিত লিখুন..."></textarea></div>
+
+                        <div class="field">
+                            <label>সাইজ/পরিমাণ ও দামসমূহ * <button type="button" class="btn-sm btn-gold" style="padding:2px 8px; margin-left:8px;" onclick="addVariantRow()">+ নতুন সাইজ যোগ</button></label>
+                            <div id="variantsContainer"></div>
+                        </div>
+
+                        <button type="submit" class="btn-sm btn-forest" style="padding:11px 24px; font-size:0.98rem;">💾 প্রোডাক্ট সেভ করুন</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>সকল প্রোডাক্ট তালিকা (<span id="prodCount">0</span>)</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ছবি</th><th>নাম</th><th>ক্যাটাগরি</th><th>দাম ও সাইজ</th><th>অ্যাকশন</th></tr></thead>
+                            <tbody id="adminProductList"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-orders" class="panel">
+                <div class="card">
+                    <h3>সকল অর্ডার তালিকা (<span id="orderCount">0</span>)</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ক্রেতার তথ্য</th><th>অর্ডারকৃত পণ্য</th><th>মোট বিল</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+                            <tbody id="adminOrderList"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-settings" class="panel">
+                <div class="card">
+                    <h3>দোকান, হোয়াটসঅ্যাপ ও টেলিগ্রাম প্রোমো সেটিংস</h3>
+                    <form onsubmit="saveSettings(event)">
+                        <div class="form-grid">
+                            <div class="field"><label>দোকানের নাম *</label><input type="text" id="setStoreName" required></div>
+                            <div class="field"><label>সাব-টাইটেল</label><input type="text" id="setTagline"></div>
+                            <div class="field"><label>হোয়াটসঅ্যাপ নম্বর (880 সহ, + ছাড়া) *</label><input type="text" id="setWhatsapp" required placeholder="8801700000000"></div>
+                            <div class="field"><label>টেলিগ্রাম পাবলিক চ্যানেল লিংক *</label><input type="url" id="setTelegram" required placeholder="https://t.me/your_channel"></div>
+                            <div class="field"><label>টেলিগ্রাম গোপন প্রোমো কোড</label><input type="text" id="setPromoCode" placeholder="যেমন: PURE10"></div>
+                            <div class="field"><label>প্রোমো কোডে ছাড়ের হার (%)</label><input type="number" id="setPromoDiscount" min="0" max="90" placeholder="যেমন: 10"></div>
+                            <div class="field"><label>ঢাকার ভিতরে ডেলিভারি চার্জ (৳)</label><input type="number" id="setDhakaCharge" required></div>
+                            <div class="field"><label>ঢাকার বাইরে ডেলিভারি চার্জ (৳)</label><input type="number" id="setOutsideCharge" required></div>
+                        </div>
+                        <div class="field"><label>হিরো হেডিং</label><input type="text" id="setHeroTitle" required></div>
+                        <div class="field"><label>হিরো বিবরণ</label><textarea id="setHeroSubtitle" rows="2" required></textarea></div>
+                        <button type="submit" class="btn-sm btn-forest" style="padding:11px 26px; font-size:1rem;">💾 সেটিংস সেভ করুন</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        /* Firebase কনফিগারেশন (আপনার shop/index.html এর সাথে হুবহু এক রাখুন) */
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const isFirebaseConfigured = firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
+        let auth = null, db = null;
+        if (isFirebaseConfigured) { firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }
+
+        let uploadedImageData = "", adminProducts = [], demoOrders = [];
+
+        function escapeHtml(str) { return (str === null || str === undefined) ? '' : String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+        function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2800); }
+
+        if (isFirebaseConfigured) {
+            auth.onAuthStateChanged(user => { if (user) { showDashboard(); loadFirebaseData(); } else { showLogin(); } });
+        } else {
+            document.getElementById('demoHintBox').style.display = 'block';
+            document.getElementById('demoBanner').style.display = 'block';
+            if (sessionStorage.getItem('demo_admin') === '1') { showDashboard(); loadDemoData(); } else { showLogin(); }
+        }
+
+        function showDashboard() { document.getElementById('loginSection').style.display = 'none'; document.getElementById('dashboardSection').style.display = 'block'; }
+        function showLogin() { document.getElementById('loginSection').style.display = 'flex'; document.getElementById('dashboardSection').style.display = 'none'; }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const pass = document.getElementById('loginPassword').value;
+            if (isFirebaseConfigured) {
+                auth.signInWithEmailAndPassword(email, pass).then(() => showToast('সফলভাবে লগইন হয়েছে!')).catch(err => alert('লগইন ব্যর্থ হয়েছে: ' + err.message));
+            } else {
+                if (email === 'admin@shop.com' && pass === '123456') { sessionStorage.setItem('demo_admin', '1'); showDashboard(); loadDemoData(); showToast('ডেমো এডমিন প্যানেলে স্বাগতম!'); }
+                else { alert('ভুল ইমেইল বা পাসওয়ার্ড!\nডেমো ইমেইল: admin@shop.com\nপাসওয়ার্ড: 123456'); }
+            }
+        }
+        function handleLogout() { if (isFirebaseConfigured) auth.signOut(); else { sessionStorage.removeItem('demo_admin'); showLogin(); } }
+
+        function switchTab(name, btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active'); document.getElementById(`tab-${name}`).classList.add('active');
+        }
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas'), maxW = 650, scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale; canvas.height = img.height * scale;
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    uploadedImageData = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('pImageUrl').value = '';
+                    const prev = document.getElementById('pImagePreview'); prev.src = uploadedImageData; prev.style.display = 'block';
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function previewUrlImage() {
+            const url = document.getElementById('pImageUrl').value.trim(), prev = document.getElementById('pImagePreview');
+            if (url) { uploadedImageData = ""; prev.src = url; prev.style.display = 'block'; } else if (!uploadedImageData) { prev.style.display = 'none'; }
+        }
+
+        function addVariantRow(label = '', price = '', oldPrice = '') {
+            const div = document.createElement('div'); div.className = 'variant-item';
+            div.innerHTML = `<input type="text" class="v-label" placeholder="সাইজ (যেমন: ১০০ মিলি)" value="${escapeHtml(label)}" required><input type="number" class="v-price" placeholder="দাম (৳)" value="${escapeHtml(price)}" required><input type="number" class="v-old" placeholder="আগের দাম (ঐচ্ছিক)" value="${escapeHtml(oldPrice)}"><button type="button" class="btn-sm btn-danger" onclick="this.parentElement.remove()">✕</button>`;
+            document.getElementById('variantsContainer').appendChild(div);
+        }
+
+        function resetProductForm() {
+            document.getElementById('productForm').reset(); document.getElementById('editProductId').value = '';
+            document.getElementById('formHeading').textContent = 'নতুন প্রোডাক্ট যোগ করুন';
+            document.getElementById('pImagePreview').style.display = 'none'; uploadedImageData = '';
+            document.getElementById('variantsContainer').innerHTML = ''; addVariantRow('স্ট্যান্ডার্ড', '', '');
+        }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('editProductId').value;
+            const variants = [...document.querySelectorAll('.variant-item')].map(row => ({ label: row.querySelector('.v-label').value.trim(), price: Number(row.querySelector('.v-price').value), oldPrice: Number(row.querySelector('.v-old').value || 0) }));
+            const imgUrl = document.getElementById('pImageUrl').value.trim();
+            const finalImg = uploadedImageData || imgUrl || "https://images.unsplash.com/photo-1608564348103-2b78891150cf?auto=format&fit=crop&w=800&q=80";
+            const data = { name: document.getElementById('pName').value.trim(), category: document.getElementById('pCategory').value.trim(), badge: document.getElementById('pBadge').value.trim(), discount: document.getElementById('pDiscount').value.trim(), rating: document.getElementById('pRating').value.trim() || '4.9', origin: document.getElementById('pOrigin').value.trim(), benefits: document.getElementById('pBenefits').value.trim(), image: finalImg, emoji: "🛍️", variants };
+
+            if (isFirebaseConfigured) {
+                if (id) { data.updatedAt = firebase.firestore.FieldValue.serverTimestamp(); db.collection('products').doc(id).update(data).then(() => { showToast('প্রোডাক্ট আপডেট হয়েছে ✅'); resetProductForm(); }); }
+                else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); db.collection('products').add(data).then(() => { showToast('নতুন প্রোডাক্ট যোগ হয়েছে 🎉'); resetProductForm(); }); }
+            } else {
+                if (id) { const idx = adminProducts.findIndex(x => x.id === id); if (idx > -1) adminProducts[idx] = { ...adminProducts[idx], ...data }; showToast('প্রোডাক্ট আপডেট হয়েছে (ডেমো) ✅'); }
+                else { adminProducts.unshift({ id: 'demo_' + Date.now(), ...data }); showToast('নতুন প্রোডাক্ট যোগ হয়েছে (ডেমো) 🎉'); }
+                localStorage.setItem('demo_admin_products', JSON.stringify(adminProducts)); renderProductTable(); resetProductForm();
+            }
+        }
+
+        function editProduct(id) {
+            const p = adminProducts.find(x => x.id === id); if (!p) return;
+            document.getElementById('editProductId').value = p.id; document.getElementById('formHeading').textContent = 'প্রোডাক্ট এডিট করুন';
+            document.getElementById('pName').value = p.name || ''; document.getElementById('pCategory').value = p.category || ''; document.getElementById('pBadge').value = p.badge || '';
+            document.getElementById('pDiscount').value = p.discount || ''; document.getElementById('pRating').value = p.rating || '4.9'; document.getElementById('pOrigin').value = p.origin || ''; document.getElementById('pBenefits').value = p.benefits || '';
+            const prev = document.getElementById('pImagePreview');
+            if (p.image && p.image.startsWith('data:')) { uploadedImageData = p.image; document.getElementById('pImageUrl').value = ''; } else { uploadedImageData = ''; document.getElementById('pImageUrl').value = p.image || ''; }
+            if (p.image) { prev.src = p.image; prev.style.display = 'block'; }
+            const vc = document.getElementById('variantsContainer'); vc.innerHTML = ''; (p.variants || []).forEach(v => addVariantRow(v.label, v.price, v.oldPrice || ''));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteProduct(id) {
+            if (!confirm('আপনি কি নিশ্চিতভাবে এই প্রোডাক্টটি মুছে ফেলতে চান?')) return;
+            if (isFirebaseConfigured) db.collection('products').doc(id).delete().then(() => showToast('প্রোডাক্ট মুছে ফেলা হয়েছে'));
+            else { adminProducts = adminProducts.filter(x => x.id !== id); localStorage.setItem('demo_admin_products', JSON.stringify(adminProducts)); renderProductTable(); showToast('প্রোডাক্ট মুছে ফেলা হয়েছে (ডেমো)'); }
+        }
+
+        function seedDefaultProducts() {
+            const samples = [
+                { name: "মেয়েদের ন্যাচারাল গ্লো ফেসওয়াশ", category: "ফেসওয়াশ", badge: "বেস্ট সেলার", discount: "১৫% ছাড়", rating: "4.9", origin: "ডর্ম-টেস্টেড", benefits: "ত্বকের ময়লা দূর করে ও উজ্জ্বল রাখে।", image: "https://images.unsplash.com/photo-1608564348103-2b78891150cf?auto=format&fit=crop&w=800&q=80", emoji: "🧴", variants: [{ label: "১০০ মিলি", price: 350, oldPrice: 410 }, { label: "২০০ মিলি", price: 620, oldPrice: 730 }] },
+                { name: "মেয়েদের হারবাল অ্যান্টি-হেয়ারফল শ্যাম্পু", category: "শ্যাম্পু", badge: "জনপ্রিয়", discount: "১২% ছাড়", rating: "4.8", origin: "সালফেটমুক্ত", benefits: "চুল পড়া কমায়।", image: "https://images.unsplash.com/photo-1784256543053-076f2a8e4e40?auto=format&fit=crop&w=800&q=80", emoji: "💆‍♀️", variants: [{ label: "২৫০ মিলি", price: 480, oldPrice: 550 }] },
+                { name: "হ্যান্ডমেড নিম ও গ্লিসারিন সাবান", category: "সাবান", badge: "প্রাকৃতিক", discount: "১০% ছাড়", rating: "4.9", origin: "অর্গানিক সোপ", benefits: "ত্বকের এলার্জি ও দাগ দূর করে।", image: "https://images.unsplash.com/photo-1783773465109-30a94863dbc2?auto=format&fit=crop&w=800&q=80", emoji: "🧼", variants: [{ label: "১ পিস", price: 180, oldPrice: 200 }] },
+                { name: "প্রাকৃতিক ভেষজ ওয়েলনেস ড্রপ (ওষুধ)", category: "ওষুধ ও ভেষজ", badge: "প্রয়োজনীয়", discount: "১০% ছাড়", rating: "4.9", origin: "ভেষজ উপাদান", benefits: "রোগ প্রতিরোধ ক্ষমতা বাড়ায়।", image: "https://images.unsplash.com/photo-1788652867573-b5d479518998?auto=format&fit=crop&w=800&q=80", emoji: "💊", variants: [{ label: "৩০ মিলি", price: 450, oldPrice: 500 }] }
+            ];
+            if (isFirebaseConfigured) {
+                const batch = db.batch();
+                samples.forEach(item => batch.set(db.collection('products').doc(), { ...item, createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
+                batch.commit().then(() => showToast('নমুনা পণ্যগুলো যুক্ত হয়েছে!'));
+            } else {
+                adminProducts = samples.map((s, i) => ({ id: 'demo_' + (Date.now() + i), ...s }));
+                localStorage.setItem('demo_admin_products', JSON.stringify(adminProducts)); renderProductTable(); showToast('নমুনা পণ্য লোড হয়েছে (ডেমো)!');
+            }
+        }
+
+        function updateOrderStatus(id, status) {
+            if (isFirebaseConfigured) db.collection('orders').doc(id).update({ status }).then(() => showToast('অর্ডার স্ট্যাটাস আপডেট হয়েছে'));
+            else { const o = demoOrders.find(x => x.id === id); if (o) o.status = status; localStorage.setItem('demo_admin_orders', JSON.stringify(demoOrders)); renderOrderTable(); showToast('স্ট্যাটাস আপডেট হয়েছে (ডেমো)'); }
+        }
+        function deleteOrder(id) {
+            if (!confirm('অর্ডারটি ডিলিট করতে চান?')) return;
+            if (isFirebaseConfigured) db.collection('orders').doc(id).delete();
+            else { demoOrders = demoOrders.filter(x => x.id !== id); localStorage.setItem('demo_admin_orders', JSON.stringify(demoOrders)); renderOrderTable(); }
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            const settingsObj = { storeName: document.getElementById('setStoreName').value.trim(), storeTagline: document.getElementById('setTagline').value.trim(), whatsappNumber: document.getElementById('setWhatsapp').value.trim(), telegramLink: document.getElementById('setTelegram').value.trim(), promoCode: document.getElementById('setPromoCode').value.trim().toUpperCase(), promoDiscount: Number(document.getElementById('setPromoDiscount').value || 0), dhakaCharge: Number(document.getElementById('setDhakaCharge').value || 60), outsideCharge: Number(document.getElementById('setOutsideCharge').value || 120), heroTitle: document.getElementById('setHeroTitle').value.trim(), heroSubtitle: document.getElementById('setHeroSubtitle').value.trim() };
+            if (isFirebaseConfigured) db.collection('settings').doc('store').set(settingsObj, { merge: true }).then(() => showToast('স্টোর ও টেলিগ্রাম সেটিংস সেভ হয়েছে ✅'));
+            else { localStorage.setItem('demo_admin_settings', JSON.stringify(settingsObj)); showToast('সেটিংস সেভ হয়েছে (ডেমো) ✅'); }
+        }
+
+        function renderProductTable() {
+            document.getElementById('prodCount').textContent = adminProducts.length;
+            document.getElementById('adminProductList').innerHTML = adminProducts.map(p => `<tr><td><img src="${escapeHtml(p.image)}" class="thumb" onerror="this.style.display='none'"></td><td><strong>${escapeHtml(p.name)}</strong></td><td>${escapeHtml(p.category)}</td><td>${(p.variants || []).map(v => `${escapeHtml(v.label)}: ৳${v.price}`).join('<br>')}</td><td><button class="btn-sm btn-gold" onclick="editProduct('${escapeHtml(p.id)}')">এডিট</button> <button class="btn-sm btn-danger" onclick="deleteProduct('${escapeHtml(p.id)}')">ডিলিট</button></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">কোনো পণ্য নেই।</td></tr>';
+        }
+
+        function renderOrderTable() {
+            document.getElementById('orderCount').textContent = demoOrders.length;
+            document.getElementById('adminOrderList').innerHTML = demoOrders.map(o => `<tr><td><strong>${escapeHtml(o.customerName)}</strong><br>${escapeHtml(o.phone)}<br><small>${escapeHtml(o.address)} (${escapeHtml(o.deliveryZone)})</small></td><td>${(o.items || []).map(i => `${escapeHtml(i.name)} (${escapeHtml(i.variant)}) × ${i.qty}`).join('<br>')}${o.promoCode ? `<br><small style="color:var(--gold)">প্রোমো: ${escapeHtml(o.promoCode)}</small>` : ''}</td><td><strong>৳ ${o.grandTotal}</strong><br><small>${escapeHtml(o.paymentMethod)}</small></td><td><span class="status-badge st-${escapeHtml(o.status)}">${escapeHtml(o.status)}</span><br><select onchange="updateOrderStatus('${escapeHtml(o.id)}', this.value)" style="margin-top:6px; padding:4px; border-radius:6px;"><option value="Pending" ${o.status==='Pending'?'selected':''}>Pending</option><option value="Confirmed" ${o.status==='Confirmed'?'selected':''}>Confirmed</option><option value="Delivered" ${o.status==='Delivered'?'selected':''}>Delivered</option><option value="Cancelled" ${o.status==='Cancelled'?'selected':''}>Cancelled</option></select></td><td><button class="btn-sm btn-danger" onclick="deleteOrder('${escapeHtml(o.id)}')">ডিলিট</button></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">এখনো কোনো অর্ডার আসেনি।</td></tr>';
+        }
+
+        function fillSettingsForm(s) {
+            document.getElementById('setStoreName').value = s.storeName || 'পিওর কেয়ার'; document.getElementById('setTagline').value = s.storeTagline || 'SKINCARE & WELLNESS';
+            document.getElementById('setWhatsapp').value = s.whatsappNumber || '8801700000000'; document.getElementById('setTelegram').value = s.telegramLink || 'https://t.me/your_channel_username';
+            document.getElementById('setPromoCode').value = s.promoCode || 'PURE10'; document.getElementById('setPromoDiscount').value = s.promoDiscount ?? 10;
+            document.getElementById('setDhakaCharge').value = s.dhakaCharge ?? 60; document.getElementById('setOutsideCharge').value = s.outsideCharge ?? 120;
+            document.getElementById('setHeroTitle').value = s.heroTitle || 'আপনার ত্বক, চুল ও স্বাস্থ্যের পরিপূর্ণ যত্ন';
+            document.getElementById('setHeroSubtitle').value = s.heroSubtitle || 'মেয়েদের ফেসওয়াশ, হারবাল শ্যাম্পু, প্রাকৃতিক সাবান ও ভেষজ ওষুধ—সবকিছু এখন সরাসরি হোয়াটসঅ্যাপে অর্ডার করুন।';
+        }
+
+        function loadFirebaseData() {
+            resetProductForm();
+            db.collection('products').orderBy('createdAt', 'desc').onSnapshot(snap => { adminProducts = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderProductTable(); });
+            db.collection('orders').orderBy('createdAt', 'desc').onSnapshot(snap => { demoOrders = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderOrderTable(); });
+            db.collection('settings').doc('store').get().then(doc => fillSettingsForm(doc.exists ? doc.data() : {}));
+        }
+
+        function loadDemoData() {
+            resetProductForm();
+            adminProducts = JSON.parse(localStorage.getItem('demo_admin_products') || 'null') || [
+                { id: "d1", name: "মেয়েদের ন্যাচারাল গ্লো ফেসওয়াশ", category: "ফেসওয়াশ", badge: "বেস্ট সেলার", discount: "১৫% ছাড়", rating: "4.9", origin: "ডর্ম-টেস্টেড", benefits: "ত্বক উজ্জ্বল রাখে।", image: "https://images.unsplash.com/photo-1608564348103-2b78891150cf?auto=format&fit=crop&w=800&q=80", variants: [{ label: "১০০ মিলি", price: 350, oldPrice: 410 }] },
+                { id: "d2", name: "মেয়েদের হারবাল শ্যাম্পু", category: "শ্যাম্পু", badge: "জনপ্রিয়", discount: "১২% ছাড়", rating: "4.8", origin: "সালফেটমুক্ত", benefits: "চুল পড়া কমায়।", image: "https://images.unsplash.com/photo-1784256543053-076f2a8e4e40?auto=format&fit=crop&w=800&q=80", variants: [{ label: "২৫০ মিলি", price: 480, oldPrice: 550 }] }
+            ];
+            demoOrders = JSON.parse(localStorage.getItem('demo_admin_orders') || 'null') || [
+                { id: "ord1", customerName: "ফারহানা আক্তার (ডেমো)", phone: "01711223344", address: "উত্তরা সেক্টর ৭, ঢাকা", deliveryZone: "ঢাকার ভিতরে", paymentMethod: "ক্যাশ অন ডেলিভারি", items: [{ name: "মেয়েদের ন্যাচারাল গ্লো ফেসওয়াশ", variant: "১০০ মিলি", qty: 1, price: 350 }], promoCode: "PURE10", grandTotal: 375, status: "Pending" }
+            ];
+            const savedSettings = JSON.parse(localStorage.getItem('demo_admin_settings') || '{}');
+            renderProductTable(); renderOrderTable(); fillSettingsForm(savedSettings);
+        }
+    </script>
+</body>
+</html>
